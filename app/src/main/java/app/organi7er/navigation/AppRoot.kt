@@ -561,6 +561,20 @@ fun OrganiAppRoot() {
                     )
                 }
 
+                if (showBar && newLayout && (tabIndex == 1 || tabIndex == 2)) {
+                    val cont by androidx.compose.animation.core.animateFloatAsState(if (composerOpen) 0f else 1f, tween(160), label = "tabContainer")
+                    if (cont > 0f) {
+                        val ev = tabIndex == 1
+                        TabContainer(
+                            selected = if (ev) StatusFilters.events else StatusFilters.tasks,
+                            onSelect = { if (ev) StatusFilters.events = it else StatusFilters.tasks = it },
+                            fill = if (ev) OrganiTheme.colors.typeEvent else OrganiTheme.colors.typeTask,
+                            onFill = if (ev) OrganiTheme.colors.onTypeEvent else OrganiTheme.colors.onTypeTask,
+                            height = navInset + 44.dp + DockMinHeight - 8.dp + 36.dp,
+                            modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = cont },
+                        )
+                    }
+                }
                 val navRowLift by androidx.compose.animation.core.animateDpAsState(if (newLayout && !composerOpen) 44.dp else 0.dp, tween(220), label = "navRowLift")
                 if (showBar && newLayout) {
                     // Weicher Unterbau, darauf die Icon-Leiste; weicht dem aufgeklappten Composer.

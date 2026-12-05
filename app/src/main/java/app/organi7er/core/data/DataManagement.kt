@@ -45,6 +45,7 @@ class SampleData @Inject constructor(
         db.noteDao().getAll().forEach { reminders.cancelNote(it.id) }
         db.withTransaction {
             db.notificationDao().deleteAll()
+            db.contactDao().deleteAll()
             db.noteDao().deleteAll()
             db.taskDao().deleteAll()
             db.eventDao().deleteAll()
@@ -64,7 +65,13 @@ class SampleData @Inject constructor(
 
         // Drei Geburtstage, alle ganztägig und mit Foto; Günter und der eigene stehen im Fokus.
         val year = now.year
+        val palette = app.organi7er.core.data.ContactRepository.PALETTE
         suspend fun birthday(title: String, month: Int, day: Int, photo: Int, name: String, focus: Boolean = false) {
+            val path = images.copyRaw(photo, name)
+            val person = title.substringBefore("s Geburtstag").substringBefore(" Geburtstag")
+            val contactId = db.contactDao().insert(
+                app.organi7er.core.model.Contact(name = person, birthday = java.time.LocalDate.of(year, month, day), birthdayNoYear = true, backgroundPath = path, colorHex = palette[(db.contactDao().getAll().size) % palette.size]),
+            )
             db.eventDao().insert(
                 Event(
                     title = title,
@@ -72,8 +79,9 @@ class SampleData @Inject constructor(
                     allDay = true,
                     calendarId = private,
                     focused = focus,
-                    imagePath = images.copyRaw(photo, name),
+                    imagePath = path,
                     isBirthday = true,
+                    contactId = contactId,
                 ),
             )
         }

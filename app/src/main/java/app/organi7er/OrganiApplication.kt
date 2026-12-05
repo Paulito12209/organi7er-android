@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import app.organi7er.core.data.ApplicationScope
 import app.organi7er.core.data.BackgroundScheduler
+import app.organi7er.core.data.ContactRepository
 import app.organi7er.core.data.Notifications
 import app.organi7er.core.data.SampleData
 import app.organi7er.core.data.SettingsRepository
@@ -23,6 +24,8 @@ class OrganiApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var settings: SettingsRepository
 
+    @Inject lateinit var contacts: ContactRepository
+
     @Inject lateinit var background: BackgroundScheduler
 
     @Inject @ApplicationScope
@@ -34,7 +37,7 @@ class OrganiApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
-        scope.launch { sampleData.seedIfNeeded() }
+        scope.launch { sampleData.seedIfNeeded(); contacts.syncBirthdays() }
         scope.launch {
             settings.settings
                 .map { Triple(it.morningBriefing, it.morningBriefingTime, it.draftReminders) }

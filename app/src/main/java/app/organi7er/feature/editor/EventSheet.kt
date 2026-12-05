@@ -63,6 +63,8 @@ private fun reminderLabel(m: Int?): String = when (m) {
 /** Termin anlegen, bearbeiten oder planen (Entwurf → aktiv). */
 @Composable
 fun EventSheet(request: EditorRequest, vm: EditorViewModel, onDismiss: () -> Unit) {
+    val contacts by vm.contacts.collectAsStateWithLifecycle()
+    var contactId by remember { mutableStateOf<Long?>(null) }
     val calendars by vm.calendars.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val askNotifications = rememberNotificationPermission()
@@ -115,6 +117,7 @@ fun EventSheet(request: EditorRequest, vm: EditorViewModel, onDismiss: () -> Uni
                 calendarId = e.calendarId
                 reminder = e.reminderMinutes ?: if (planning) settings.reminderLeadMinutes else null
                 subStatus = e.subStatus
+                contactId = e.contactId
                 note = e.note
             }
         } else {
@@ -185,6 +188,11 @@ fun EventSheet(request: EditorRequest, vm: EditorViewModel, onDismiss: () -> Uni
         FormField(location, { location = it }, "Ort", icon = Ms.locationOn)
         FormField(link, { link = it }, "Link, z. B. Meeting-Link", icon = Ms.arrowOutward)
 
+        if (contacts.isNotEmpty()) {
+            FieldLabel("Kontakt")
+            ChoiceChips(listOf<Long?>(null) + contacts.map { it.id }, contactId, { id -> contacts.firstOrNull { it.id == id }?.name ?: "Keiner" }, { contactId = it })
+        }
+
         if (calendars.isNotEmpty()) {
             FieldLabel("Kalender")
             ChoiceChips(calendars.map { it.id }, calendarId, { id -> calendars.first { it.id == id }.name }, { calendarId = it }, color = { id -> parseHexColor(calendars.first { it.id == id }.colorHex) })
@@ -216,6 +224,7 @@ fun EventSheet(request: EditorRequest, vm: EditorViewModel, onDismiss: () -> Uni
                 val newStart = if (allDay) date.atStartOfDay() else start
                 val changedTime = original?.start != null && original?.start != newStart
                 val event = base.copy(
+                    contactId = contactId ?: app.organi7er.core.data.ContactMatcher.match(title, contacts)?.id,
                     title = title.trim(),
                     start = if (draft) null else newStart,
                     end = if (draft) {

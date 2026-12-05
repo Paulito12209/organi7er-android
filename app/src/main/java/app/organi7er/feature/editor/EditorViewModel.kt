@@ -55,6 +55,7 @@ class EditorViewModel @Inject constructor(
     private val tasks: TaskRepository,
     private val notes: NoteRepository,
     private val images: ImageStore,
+    private val contactRepo: app.organi7er.core.data.ContactRepository,
     settings: SettingsRepository,
     notifications: NotificationRepository,
 ) : ViewModel() {
@@ -68,6 +69,8 @@ class EditorViewModel @Inject constructor(
     val taskLists: StateFlow<List<String>> = tasks.tasks
         .map { list -> list.map { it.listName }.filter { it.isNotBlank() }.distinct().sorted() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val contacts: StateFlow<List<app.organi7er.core.model.Contact>> = contactRepo.contacts.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     suspend fun event(id: Long): Event? = events.get(id)
     suspend fun task(id: Long): Task? = tasks.get(id)
@@ -109,7 +112,16 @@ class EditorViewModel @Inject constructor(
     fun quickAdd(entry: QuickEntry) = viewModelScope.launch {
         val title = entry.title
         val rest = entry.rest
-        val at = entry.at
+        var at = entry.at
+        // Kontakt im Text erkennen; „Günters Geburtstag“ ohne Datum nimmt den nächsten Geburtstag.
+        val contact = app.organi7er.core.data.ContactMatcher.match(title, contactRepo.all())
+        val birthday = contact?.birthday != null && app.organi7er.core.data.ContactMatcher.mentionsBirthday(title) && entry.type == EntryType.Event
+        if (birthday && at == null) {
+            val today = java.time.LocalDate.now()
+            var next = contact!!.birthday!!.withYear(today.year)
+            if (next.isBefore(today)) next = next.plusYears(1)
+            at = next.atStartOfDay()
+        }
         when (entry.type) {
             EntryType.Event -> events.save(
                 Event(
@@ -121,6 +133,9 @@ class EditorViewModel @Inject constructor(
                     reminderMinutes = if (at != null) settings.value.reminderLeadMinutes else null,
                     status = if (at == null) Status.DRAFT else Status.ACTIVE,
                     focused = entry.focused,
+                    contactId = contact?.id,
+                    allDay = birthday,
+                    isBirthday = birthday,
                 ),
             )
             EntryType.Task -> tasks.save(
@@ -131,9 +146,10 @@ class EditorViewModel @Inject constructor(
                     dueHasTime = at != null,
                     status = if (at == null) Status.DRAFT else Status.ACTIVE,
                     focused = entry.focused,
+                    contactId = contact?.id,
                 ),
             )
-            EntryType.Note -> notes.save(Note(title = title, body = rest, reminderAt = at, focused = entry.focused))
+            EntryType.Note -> notes.save(Note(title = title, body = rest, reminderAt = at, focused = entry.focused, contactId = contact?.id))
         }
     }
 

@@ -45,6 +45,12 @@ data class DayTileUi(
     val nextImage: String? = null,
     /** Mindestens ein Geburtstag an diesem Tag. */
     val birthday: Boolean = false,
+    /** Neues Layout: Art („Als Nächstes“), Uhrzeit, Ort und Verweis des nächsten Eintrags. */
+    val nextKind: String = "",
+    val nextTime: String = "",
+    val nextLocation: String = "",
+    val nextType: EntryType? = null,
+    val nextId: Long? = null,
     val a11y: String,
 )
 
@@ -145,6 +151,20 @@ object OverviewBuilder {
                 nextEventId = next?.id,
                 nextLink = next?.link.orEmpty(),
                 nextImage = next?.imagePath,
+                nextKind = when {
+                    next != null && next.allDay -> "Ganztägig"
+                    next != null -> if (day == today) "Als Nächstes" else "Erster Termin"
+                    openTask != null -> "Aufgabe"
+                    else -> ""
+                },
+                nextTime = if (next != null && !next.allDay) Dates.time(next.start!!) else "",
+                nextLocation = next?.location.orEmpty(),
+                nextType = when {
+                    next != null -> EntryType.Event
+                    openTask != null -> EntryType.Task
+                    else -> null
+                },
+                nextId = next?.id ?: openTask?.id,
                 birthday = dayEvents.any { it.isBirthday },
                 a11y = "${Dates.longDay(day)}: ${dayEvents.size} Termine, ${dayTasks.size} Aufgaben" +
                     if (title.isNotBlank()) ". $label $title" else "",

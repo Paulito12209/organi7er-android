@@ -37,6 +37,8 @@ import java.time.LocalTime
 /** Aufgabe anlegen, bearbeiten oder planen. Ohne Datum landet sie in Entwürfe. */
 @Composable
 fun TaskSheet(request: EditorRequest, vm: EditorViewModel, onDismiss: () -> Unit) {
+    val contacts by vm.contacts.collectAsStateWithLifecycle()
+    var contactId by remember { mutableStateOf<Long?>(null) }
     val lists by vm.taskLists.collectAsStateWithLifecycle()
     val editId = when (request) {
         is EditorRequest.EditTask -> request.id
@@ -71,6 +73,7 @@ fun TaskSheet(request: EditorRequest, vm: EditorViewModel, onDismiss: () -> Unit
                 priority = t.priority
                 listName = t.listName
                 subStatus = t.subStatus
+                contactId = t.contactId
                 focused = t.focused
             }
         }
@@ -125,6 +128,11 @@ fun TaskSheet(request: EditorRequest, vm: EditorViewModel, onDismiss: () -> Unit
         }
 
         FormField(note, { note = it }, "Notiz", icon = Ms.editNote, singleLine = false, minLines = 2)
+
+        if (contacts.isNotEmpty()) {
+            FieldLabel("Kontakt")
+            ChoiceChips(listOf<Long?>(null) + contacts.map { it.id }, contactId, { id -> contacts.firstOrNull { it.id == id }?.name ?: "Keiner" }, { contactId = it })
+        }
         FocusToggle(focused) { focused = it }
 
         SheetActions(
@@ -140,6 +148,7 @@ fun TaskSheet(request: EditorRequest, vm: EditorViewModel, onDismiss: () -> Unit
                 }
                 vm.saveTask(
                     base.copy(
+                        contactId = contactId ?: app.organi7er.core.data.ContactMatcher.match(title, contacts)?.id,
                         title = title.trim(),
                         note = note.trim(),
                         dueAt = due,

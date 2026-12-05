@@ -14,6 +14,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.organi7er.core.designsystem.components.ChoiceChips
+import app.organi7er.core.designsystem.components.FieldLabel
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -61,6 +64,8 @@ private sealed interface PendingImage {
 /** Neue Notiz: Titel, Text auf Papier, Fotos, optionale Erinnerung. */
 @Composable
 fun NoteSheet(request: EditorRequest.NewNote, vm: EditorViewModel, onDismiss: () -> Unit) {
+    val contacts by vm.contacts.collectAsStateWithLifecycle()
+    var contactId by remember { mutableStateOf<Long?>(null) }
     val c = OrganiTheme.colors
     val askNotifications = rememberNotificationPermission()
     var title by remember { mutableStateOf(request.title) }
@@ -144,13 +149,18 @@ fun NoteSheet(request: EditorRequest.NewNote, vm: EditorViewModel, onDismiss: ()
             }
             SoftSwitch(draft, { draft = it }, contentDescription = "Als Entwurf ablegen")
         }
+
+        if (contacts.isNotEmpty()) {
+            FieldLabel("Kontakt")
+            ChoiceChips(listOf<Long?>(null) + contacts.map { it.id }, contactId, { id -> contacts.firstOrNull { it.id == id }?.name ?: "Keiner" }, { contactId = it })
+        }
         FocusToggle(focused) { focused = it }
 
         SheetActions(
             primary = "Speichern",
             enabled = title.isNotBlank() || body.isNotBlank() || images.isNotEmpty(),
             onPrimary = {
-                val note = Note(title = title.trim(), body = body.trim(), reminderAt = reminder, status = if (draft) Status.DRAFT else Status.ACTIVE, focused = focused)
+                val note = Note(title = title.trim(), body = body.trim(), reminderAt = reminder, status = if (draft) Status.DRAFT else Status.ACTIVE, focused = focused, contactId = contactId ?: app.organi7er.core.data.ContactMatcher.match(title, contacts)?.id)
                 vm.createNote(
                     note,
                     images.filterIsInstance<PendingImage.FromUri>().map { it.uri },

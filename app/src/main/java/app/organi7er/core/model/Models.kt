@@ -65,6 +65,10 @@ data class Event(
     val imagePath: String? = null,
     /** Geburtstag: die Tageskachel schimmert dann (inaktiv) in dunklen Regenbogenfarben. */
     @ColumnInfo(defaultValue = "0") val isBirthday: Boolean = false,
+    /** Verknüpfter Kontakt (null = keiner). */
+    val contactId: Long? = null,
+    /** Automatisch aus dem Geburtstag eines Kontakts angelegt (wird vom Abgleich verwaltet). */
+    @ColumnInfo(defaultValue = "0") val autoBirthday: Boolean = false,
 ) {
     /** Ende für Berechnungen: ganztägig = Tagesende, sonst Ende oder Start + 1 h. */
     val effectiveEnd: LocalDateTime?
@@ -108,6 +112,7 @@ data class Task(
     val openedAt: Instant? = null,
     val createdAt: Instant = Instant.now(),
     val updatedAt: Instant = Instant.now(),
+    val contactId: Long? = null,
 )
 
 @Immutable
@@ -125,6 +130,7 @@ data class Note(
     val openedAt: Instant? = null,
     val createdAt: Instant = Instant.now(),
     val updatedAt: Instant = Instant.now(),
+    val contactId: Long? = null,
 )
 
 @Immutable
@@ -191,6 +197,21 @@ data class Contact(
     val colorHex: String = "3F63A8",
     val note: String = "",
     val createdAt: Instant = Instant.now(),
+    /** Profilfoto aus den Gerätekontakten (Pfad im App-Speicher). */
+    val photoPath: String? = null,
+    /** Eigenes Hintergrundbild; hat Vorrang vor [photoPath]. */
+    val backgroundPath: String? = null,
+    /** Weitere Namen für die Erkennung im Composer, mit Komma getrennt („Mama, Mutti“). */
+    @ColumnInfo(defaultValue = "") val aliases: String = "",
+    /** Geburtstag automatisch als ganztägigen Termin führen. */
+    @ColumnInfo(defaultValue = "1") val birthdayEvent: Boolean = true,
+    /** Geburtstag ohne bekanntes Jahr. */
+    @ColumnInfo(defaultValue = "0") val birthdayNoYear: Boolean = false,
+    /** Schlüssel des Gerätekontakts (LOOKUP_KEY), falls importiert. */
+    val deviceKey: String? = null,
 ) {
+    /** Bild für Karten: eigenes Hintergrundbild, sonst Kontaktfoto. */
+    val cardImage: String? get() = backgroundPath ?: photoPath
+    val aliasList: List<String> get() = aliases.split(",").map { it.trim() }.filter { it.isNotEmpty() }
     val initials: String get() = name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
 }

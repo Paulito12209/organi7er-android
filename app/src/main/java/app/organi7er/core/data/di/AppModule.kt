@@ -26,6 +26,7 @@ import app.organi7er.core.data.db.MIGRATION_2_3
 import app.organi7er.core.data.db.MIGRATION_3_4
 import app.organi7er.core.data.db.MIGRATION_4_5
 import app.organi7er.core.data.db.MIGRATION_5_6
+import app.organi7er.core.data.db.MIGRATION_6_7
 import app.organi7er.core.data.db.OrganiDatabase
 import dagger.Binds
 import dagger.Module
@@ -44,7 +45,7 @@ object DataModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): OrganiDatabase =
-        Room.databaseBuilder(context, OrganiDatabase::class.java, "organi7er.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
+        Room.databaseBuilder(context, OrganiDatabase::class.java, "organi7er.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
 
     @Provides fun calendarDao(db: OrganiDatabase) = db.calendarDao()
 

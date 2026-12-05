@@ -147,6 +147,8 @@ fun TasksScreen(vm: TasksViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val actions = LocalAppActions.current
     val c = OrganiTheme.colors
+    val newLayout = app.organi7er.feature.common.LocalShell.current.newLayout
+    if (newLayout) androidx.compose.runtime.LaunchedEffect(app.organi7er.navigation.StatusFilters.tasks) { vm.segment(app.organi7er.navigation.StatusFilters.tasks) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -160,7 +162,7 @@ fun TasksScreen(vm: TasksViewModel = hiltViewModel()) {
                 }
             }
         }
-        item(key = "segment") { SegmentedControl(listOf("Entwürfe", "Aktiv", "Erledigt"), state.segment, vm::segment) }
+        if (!newLayout) item(key = "segment") { SegmentedControl(listOf("Entwürfe", "Aktiv", "Erledigt"), state.segment, vm::segment) }
 
         when (state.segment) {
             0 -> {

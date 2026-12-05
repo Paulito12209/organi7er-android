@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import app.organi7er.core.designsystem.OrganiTheme
 import app.organi7er.core.designsystem.components.Ms
 import app.organi7er.core.designsystem.components.MsIcon
+import app.organi7er.core.designsystem.components.liquidGlass
 import app.organi7er.feature.common.SearchAnchor
 import coil3.compose.AsyncImage
 import java.io.File
@@ -218,6 +219,40 @@ fun SideMenu(
                 }
                 Box(Modifier.size(50.dp).clickable(role = Role.Button, onClickLabel = "Einstellungen", onClick = onSettings), contentAlignment = Alignment.Center) {
                     MsIcon(Ms.settings, "Einstellungen", tint = c.text)
+                }
+            }
+        }
+    }
+}
+
+/** Gewählter Filter (0 Entwürfe, 1 Aktiv, 2 Erledigt) je Reiter; der Tab-Container sitzt in der App-Hülle, die Seiten lesen ihn. */
+object StatusFilters {
+    var events by androidx.compose.runtime.mutableIntStateOf(1)
+    var tasks by androidx.compose.runtime.mutableIntStateOf(1)
+}
+
+/**
+ * Tab-Container hinter dem Composer (Termine, Aufgaben): Glasfläche mit gerundeten oberen Ecken,
+ * oben die Filter-Pillen. Nur die aktive Pille ist gefüllt (Reiterfarbe), die übrigen treten zurück.
+ */
+@Composable
+fun TabContainer(selected: Int, onSelect: (Int) -> Unit, fill: Color, onFill: Color, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val c = OrganiTheme.colors
+    val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    Column(modifier.fillMaxWidth().height(height).liquidGlass(shape), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("Entwürfe", "Aktiv", "Erledigt").forEachIndexed { i, label ->
+                val active = selected == i
+                Box(
+                    Modifier
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (active) fill else Color.Transparent)
+                        .clickable(role = Role.Tab) { onSelect(i) }
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, style = OrganiTheme.type.label.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = if (active) onFill else c.textSoft)
                 }
             }
         }

@@ -40,6 +40,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -117,11 +121,27 @@ fun OverviewScreen(vm: OverviewViewModel = hiltViewModel()) {
     val actions = LocalAppActions.current
     val density = LocalDensity.current
     var feedTab by rememberSaveable { mutableIntStateOf(0) }
+    val shell = app.organi7er.feature.common.LocalShell.current
+    var pendingDelete by remember { mutableStateOf<DayTileUi?>(null) }
 
     // Von rechts nach links wischen → Einstellungen.
     val swipeThreshold = with(density) { 90.dp.toPx() }
 
     Box(Modifier.fillMaxSize()) {
+        if (shell.newLayout && state.selected != state.today) {
+            TodayPill(
+                { vm.selectDay(state.today) },
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp + app.organi7er.core.designsystem.components.DockMinHeight + 12.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()).zIndex(2f),
+            )
+        }
+        pendingDelete?.let { d ->
+            app.organi7er.core.designsystem.components.ConfirmDialog(
+                "„${d.nextTitle}“ löschen?", "Das kann nicht rückgängig gemacht werden.", "Löschen", { pendingDelete = null },
+            ) {
+                d.nextId?.let { id -> if (d.nextType == EntryType.Task) vm.deleteTask(id) else vm.deleteEvent(id) }
+                pendingDelete = null
+            }
+        }
         LazyColumn(
             Modifier
                 .fillMaxSize()
@@ -138,7 +158,18 @@ fun OverviewScreen(vm: OverviewViewModel = hiltViewModel()) {
             // Kopfbereich auf dunklem Hintergrund mit Punktlandschaft: Kopfzeile, Tageskacheln, KW-Auswahl.
             // Hell: das weiße Gegenstück mit dunklen Punkten.
             item(key = "hero", contentType = "hero") {
-                run {
+                if (shell.newLayout) {
+                    NewHero(
+                        state = state,
+                        actions = actions,
+                        onSelectDay = vm::selectDay,
+                        onSelectWeek = vm::selectWeek,
+                        onDelete = { d -> pendingDelete = d },
+                        onComplete = vm::completeTask,
+                        onTomorrow = vm::taskToTomorrow,
+                        modifier = Modifier.bleed(),
+                    )
+                } else {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -260,7 +291,7 @@ private fun open(actions: AppActions, e: EntryUi) = when (e.type) {
 private val TileEdge = 8.dp
 
 /** Lässt eine Zeile über den Seitenrand hinaus laufen (Standard: bis an die Bildschirmkante). */
-private fun Modifier.bleed(by: androidx.compose.ui.unit.Dp = Spacing.page) = layout { measurable, constraints ->
+internal fun Modifier.bleed(by: androidx.compose.ui.unit.Dp = Spacing.page) = layout { measurable, constraints ->
     val extra = by.roundToPx()
     val w = constraints.maxWidth + extra * 2
     val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
@@ -621,7 +652,7 @@ private val WeekShape = TrapezoidShape()
 
 /** Die gewählte KW steht immer in der Mitte; links und rechts blenden die Wochen über 32 dp aus. */
 @Composable
-private fun WeekPicker(state: OverviewState, onSelect: (WeekUi) -> Unit, modifier: Modifier = Modifier) {
+internal fun WeekPicker(state: OverviewState, onSelect: (WeekUi) -> Unit, modifier: Modifier = Modifier) {
     val c = OrganiTheme.colors
     val list = rememberLazyListState(initialFirstVisibleItemIndex = state.selectedWeek)
     LaunchedEffect(state.selectedWeek, state.weeks.size) {

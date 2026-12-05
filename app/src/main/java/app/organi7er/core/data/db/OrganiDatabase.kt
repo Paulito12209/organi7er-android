@@ -219,6 +219,36 @@ interface ContactDao {
 
     @Query("DELETE FROM contacts WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM contacts")
+    suspend fun getAll(): List<Contact>
+
+    @Query("DELETE FROM contacts")
+    suspend fun deleteAll()
+
+    @Query("SELECT * FROM events WHERE contactId = :id ORDER BY start IS NULL, start")
+    fun eventsOf(id: Long): Flow<List<Event>>
+
+    @Query("SELECT * FROM tasks WHERE contactId = :id ORDER BY dueAt IS NULL, dueAt")
+    fun tasksOf(id: Long): Flow<List<Task>>
+
+    @Query("SELECT * FROM notes WHERE contactId = :id ORDER BY createdAt DESC")
+    fun notesOf(id: Long): Flow<List<Note>>
+
+    @Query("UPDATE events SET contactId = NULL WHERE contactId = :id")
+    suspend fun unlinkEvents(id: Long)
+
+    @Query("UPDATE tasks SET contactId = NULL WHERE contactId = :id")
+    suspend fun unlinkTasks(id: Long)
+
+    @Query("UPDATE notes SET contactId = NULL WHERE contactId = :id")
+    suspend fun unlinkNotes(id: Long)
+
+    @Query("DELETE FROM events WHERE autoBirthday = 1 AND contactId = :id")
+    suspend fun deleteAutoBirthdays(id: Long)
+
+    @Query("SELECT * FROM events WHERE contactId = :id")
+    suspend fun eventsOfNow(id: Long): List<Event>
 }
 
 /** v2: Fokus + zuletzt geöffnet je Eintrag, Mitschrift der Benachrichtigungen. */
@@ -257,6 +287,22 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+/** v7: Kontakt-Verknüpfung, Fotos, Geburtstags-Automatik. */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `events` ADD COLUMN `contactId` INTEGER")
+        db.execSQL("ALTER TABLE `events` ADD COLUMN `autoBirthday` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `contactId` INTEGER")
+        db.execSQL("ALTER TABLE `notes` ADD COLUMN `contactId` INTEGER")
+        db.execSQL("ALTER TABLE `contacts` ADD COLUMN `photoPath` TEXT")
+        db.execSQL("ALTER TABLE `contacts` ADD COLUMN `backgroundPath` TEXT")
+        db.execSQL("ALTER TABLE `contacts` ADD COLUMN `aliases` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `contacts` ADD COLUMN `birthdayEvent` INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE `contacts` ADD COLUMN `birthdayNoYear` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `contacts` ADD COLUMN `deviceKey` TEXT")
+    }
+}
+
 /** v6: Kontakte. */
 val MIGRATION_5_6 = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -269,7 +315,7 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
 
 @Database(
     entities = [CalendarEntity::class, Event::class, Task::class, Note::class, NoteImage::class, NotificationEntry::class, Contact::class],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

@@ -3,6 +3,7 @@ package app.organi7er.feature.overview
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import app.organi7er.core.data.EventRepository
 import app.organi7er.core.data.NoteRepository
 import app.organi7er.core.data.NotificationRepository
@@ -22,8 +23,8 @@ import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
 class OverviewViewModel @Inject constructor(
-    events: EventRepository,
-    tasks: TaskRepository,
+    private val events: EventRepository,
+    private val tasks: TaskRepository,
     notes: NoteRepository,
     notifications: NotificationRepository,
     settings: SettingsRepository,
@@ -44,6 +45,13 @@ class OverviewViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OverviewState())
 
     fun selectDay(date: LocalDate) = set(date)
+
+    fun deleteEvent(id: Long) = viewModelScope.launch { events.delete(id) }
+    fun deleteTask(id: Long) = viewModelScope.launch { tasks.delete(id) }
+    fun completeTask(id: Long) = viewModelScope.launch { tasks.setDone(id, true) }
+    fun taskToTomorrow(id: Long) = viewModelScope.launch {
+        tasks.get(id)?.let { t -> tasks.save(t.copy(dueAt = (t.dueAt ?: time.now()).plusDays(1).let { if (it.toLocalDate().isBefore(time.now().toLocalDate().plusDays(1))) time.now().plusDays(1) else it })) }
+    }
 
     /** Andere KW: heute, wenn sie in der Woche liegt, sonst deren erster Tag. */
     fun selectWeek(week: WeekUi) {
