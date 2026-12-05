@@ -47,6 +47,9 @@ import dev.chrisbanes.haze.blur.hazeBlur
 /** Material Symbols Rounded (offizielle Vektoren, Gewicht 400; *_filled für aktive Reiter, *_light dünn). */
 object Ms {
     val home = R.drawable.ms_home
+    val group = R.drawable.ms_group
+    val darkMode = R.drawable.ms_dark_mode
+    val unfoldMore = R.drawable.ms_unfold_more
     val homeFilled = R.drawable.ms_home_filled
     val calendarToday = R.drawable.ms_calendar_today
     val calendarTodayFilled = R.drawable.ms_calendar_today_filled

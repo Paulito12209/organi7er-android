@@ -51,7 +51,7 @@ import java.io.File
 
 /** Was der Kopf jeder Seite aus der App-Hülle braucht. */
 @Immutable
-data class ShellInfo(val unread: Int = 0, val profileImage: String? = null)
+data class ShellInfo(val unread: Int = 0, val profileImage: String? = null, val profileName: String = "", val newLayout: Boolean = true)
 
 val LocalShell = staticCompositionLocalOf { ShellInfo() }
 
@@ -77,7 +77,9 @@ fun AppHeader(
     val app = LocalAppActions.current
     Column(modifier.statusBarsPadding().padding(top = 8.dp)) {
         // Obere Zeile: Logo links, Suche und Profil/Einstellungen rechts.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // Neues Layout: Kopfzeile ist fest (NewHeaderBar), hier nur Platz dafür.
+        if (shell.newLayout) androidx.compose.foundation.layout.Spacer(Modifier.height(48.dp))
+        else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Logo()
             // Kein App-Name mehr im Kopf: der Name erscheint nur im Ladebildschirm.
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))

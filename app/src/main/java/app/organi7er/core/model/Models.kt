@@ -177,4 +177,20 @@ data class AppSettings(
     val profileName: String = "",
     /** Absoluter Pfad im App-Speicher, null = noch kein Profilbild. */
     val profileImage: String? = null,
+    /** Neues Layout: fester Kopf, Menü von links, Icon-Leiste. Aus = bisheriges Layout. */
+    val newLayout: Boolean = true,
 )
+
+/** Person, die man im Kontakte-Reiter führt. */
+@Immutable
+@Entity(tableName = "contacts")
+data class Contact(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val birthday: LocalDate? = null,
+    val colorHex: String = "3F63A8",
+    val note: String = "",
+    val createdAt: Instant = Instant.now(),
+) {
+    val initials: String get() = name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
+}

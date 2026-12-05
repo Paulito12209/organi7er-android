@@ -60,7 +60,7 @@ class EditorViewModel @Inject constructor(
 ) : ViewModel() {
     /** Ungelesene Benachrichtigungen und Profilbild für den Kopf aller Seiten. */
     val shell: StateFlow<ShellInfo> = combine(notifications.entries, settings.settings) { log, s ->
-        ShellInfo(unread = log.count { !it.read }, profileImage = s.profileImage)
+        ShellInfo(unread = log.count { !it.read }, profileImage = s.profileImage, profileName = s.profileName, newLayout = s.newLayout)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ShellInfo())
 
     val calendars: StateFlow<List<CalendarEntity>> = events.calendars.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

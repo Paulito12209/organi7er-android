@@ -174,6 +174,11 @@ fun SettingsScreen(
         ) {
             Group("Darstellung") {
                 SegmentedControl(ThemeMode.entries.map { it.label }, s.themeMode.ordinal, { i -> vm.update { it.copy(themeMode = ThemeMode.entries[i]) } })
+                SegmentedList {
+                    SettingsRow(Ms.tune, c.surface2, c.text, "Neues Layout", "Menü von links, feste Kopfzeile, Icon-Leiste", 0, 1) {
+                        SoftSwitch(s.newLayout, { v -> vm.update { it.copy(newLayout = v) } }, contentDescription = "Neues Layout")
+                    }
+                }
             }
 
             Group("Übersicht") {

@@ -15,6 +15,7 @@ import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.organi7er.core.model.CalendarEntity
+import app.organi7er.core.model.Contact
 import app.organi7er.core.model.Event
 import app.organi7er.core.model.Note
 import app.organi7er.core.model.NoteImage
@@ -33,6 +34,12 @@ class Converters {
 
     @TypeConverter
     fun toLocalDateTime(value: Long?): LocalDateTime? = value?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()) }
+
+    @TypeConverter
+    fun fromLocalDate(value: java.time.LocalDate?): String? = value?.toString()
+
+    @TypeConverter
+    fun toLocalDate(value: String?): java.time.LocalDate? = value?.let(java.time.LocalDate::parse)
 
     @TypeConverter
     fun fromInstant(value: Instant?): Long? = value?.toEpochMilli()
@@ -199,6 +206,21 @@ interface NotificationDao {
     suspend fun deleteAll()
 }
 
+@Dao
+interface ContactDao {
+    @Query("SELECT * FROM contacts ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<Contact>>
+
+    @Insert
+    suspend fun insert(c: Contact): Long
+
+    @Update
+    suspend fun update(c: Contact)
+
+    @Query("DELETE FROM contacts WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
 /** v2: Fokus + zuletzt geöffnet je Eintrag, Mitschrift der Benachrichtigungen. */
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -235,9 +257,19 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+/** v6: Kontakte. */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `contacts` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                "`birthday` TEXT, `colorHex` TEXT NOT NULL, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+        )
+    }
+}
+
 @Database(
-    entities = [CalendarEntity::class, Event::class, Task::class, Note::class, NoteImage::class, NotificationEntry::class],
-    version = 5,
+    entities = [CalendarEntity::class, Event::class, Task::class, Note::class, NoteImage::class, NotificationEntry::class, Contact::class],
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -247,4 +279,5 @@ abstract class OrganiDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun noteDao(): NoteDao
     abstract fun notificationDao(): NotificationDao
+    abstract fun contactDao(): ContactDao
 }

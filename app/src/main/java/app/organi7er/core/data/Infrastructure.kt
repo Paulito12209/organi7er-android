@@ -80,6 +80,7 @@ class DataStoreSettingsRepository @Inject constructor(private val store: DataSto
         val seeded = booleanPreferencesKey("seeded")
         val profileName = stringPreferencesKey("profile_name")
         val profileImage = stringPreferencesKey("profile_image")
+        val newLayout = booleanPreferencesKey("new_layout")
     }
 
     override val settings: Flow<AppSettings> = store.data.map { p ->
@@ -95,6 +96,7 @@ class DataStoreSettingsRepository @Inject constructor(private val store: DataSto
             sampleDataSeeded = p[Keys.seeded] ?: d.sampleDataSeeded,
             profileName = p[Keys.profileName] ?: d.profileName,
             profileImage = p[Keys.profileImage],
+            newLayout = p[Keys.newLayout] ?: d.newLayout,
         )
     }.distinctUntilChanged()
 
@@ -111,6 +113,7 @@ class DataStoreSettingsRepository @Inject constructor(private val store: DataSto
                 sampleDataSeeded = p[Keys.seeded] ?: false,
                 profileName = p[Keys.profileName] ?: "",
                 profileImage = p[Keys.profileImage],
+                newLayout = p[Keys.newLayout] ?: true,
             )
             val n = transform(current)
             p[Keys.theme] = n.themeMode.name
@@ -122,6 +125,7 @@ class DataStoreSettingsRepository @Inject constructor(private val store: DataSto
             p[Keys.drafts] = n.draftReminders
             p[Keys.seeded] = n.sampleDataSeeded
             p[Keys.profileName] = n.profileName
+            p[Keys.newLayout] = n.newLayout
             if (n.profileImage != null) p[Keys.profileImage] = n.profileImage else p.remove(Keys.profileImage)
         }
     }

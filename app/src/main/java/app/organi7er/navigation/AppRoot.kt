@@ -119,6 +119,13 @@ import app.organi7er.core.designsystem.components.shortLabel
 import app.organi7er.core.designsystem.components.title
 import app.organi7er.feature.calendar.CalendarScreen
 import app.organi7er.feature.catalog.CatalogScreen
+import app.organi7er.feature.contacts.ContactsScreen
+import app.organi7er.feature.settings.SettingsViewModel
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.layout.systemBars
 import app.organi7er.feature.common.LocalShell
 import app.organi7er.feature.editor.AppActions
 import app.organi7er.feature.editor.EditorRequest
@@ -153,6 +160,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object NotesRoute
 
+@Serializable data object ContactsRoute
+
 @Serializable data object CatalogRoute
 
 @Serializable data class NoteDetailRoute(val id: Long)
@@ -165,7 +174,7 @@ private val Tabs = listOf(
     EdgeTab("Aufgaben", Ms.checklist, Ms.checklistFilled, EdgeBlue),
     EdgeTab("Notizen", Ms.description, Ms.descriptionFilled, EdgeGold),
 )
-private val TabRoutes: List<Any> = listOf(OverviewRoute, CalendarRoute, TasksRoute, NotesRoute)
+private val TabRoutes: List<Any> = listOf(OverviewRoute, CalendarRoute, TasksRoute, NotesRoute, ContactsRoute)
 
 /** Platz, den Inhalte unten freihalten müssen (angedocktes Eingabefeld, beim Scrollen ohne Begrüßung). */
 val ContentBottomPadding: Dp = 160.dp
@@ -207,6 +216,15 @@ fun OrganiAppRoot() {
     val openSettingsPanel: () -> Unit = { scope.launch { settings.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) } }
     val closeSettingsPanel: () -> Unit = { scope.launch { settings.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) } }
 
+    // Neues Layout: Menü von links (Inhalt rutscht um 82 % der Breite nach rechts).
+    val menu = remember { Animatable(0f) }
+    val menuSpec = tween<Float>(450, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f))
+    val openMenu: () -> Unit = { scope.launch { menu.animateTo(1f, menuSpec) } }
+    val closeMenu: () -> Unit = { scope.launch { menu.animateTo(0f, menuSpec) } }
+    val settingsVm: SettingsViewModel = hiltViewModel()
+    val appSettings by settingsVm.settings.collectAsStateWithLifecycle()
+    var headerScroll by remember { mutableFloatStateOf(0f) }
+
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
     val tabIndex = when {
@@ -215,6 +233,7 @@ fun OrganiAppRoot() {
         dest.hasRoute(CalendarRoute::class) -> 1
         dest.hasRoute(TasksRoute::class) -> 2
         dest.hasRoute(NotesRoute::class) -> 3
+        dest.hasRoute(ContactsRoute::class) -> 4
         else -> -1
     }
     // Schnelles Erfassen: Dock unten, Eingabe direkt im Dock.
@@ -227,6 +246,8 @@ fun OrganiAppRoot() {
         else -> EntryType.Note
     }
     val shell by editor.shell.collectAsStateWithLifecycle()
+    val newLayout = shell.newLayout
+    val isDarkNow = OrganiTheme.colors.isDark
     // Hintergrund-Glow je Reiter: Übersicht neutral, Termine Navy, Aufgaben Blau, Notizen Gold.
     val glowTarget = when (tabIndex) {
         1 -> EdgeNavy.mid
@@ -314,16 +335,36 @@ fun OrganiAppRoot() {
             val travel = with(LocalDensity.current) { (screenWidth - SettingsPeek).toPx() }
             // Menü liegt hinten; der Inhalt rutscht darüber nach links weg (nicht verkleinert, nicht abgedunkelt).
             SettingsPanel(settings, closeSettingsPanel)
+            if (newLayout && (menu.value > 0f || menu.isRunning)) {
+                BackHandler(menu.targetValue > 0f, closeMenu)
+                SideMenu(
+                    width = screenWidth * 0.82f,
+                    tabIndex = tabIndex,
+                    profileImage = shell.profileImage,
+                    profileName = shell.profileName,
+                    isDark = OrganiTheme.colors.isDark,
+                    onSelect = { i ->
+                        if (i == tabIndex) Unit else actions.openTab(i)
+                        closeMenu()
+                    },
+                    onLayout = { v -> settingsVm.update { it.copy(newLayout = v) }; closeMenu() },
+                    onToggleMode = {
+                        settingsVm.update { it.copy(themeMode = if (isDarkNow) app.organi7er.core.model.ThemeMode.LIGHT else app.organi7er.core.model.ThemeMode.DARK) }
+                    },
+                    onSettings = { closeMenu(); openSettingsPanel() },
+                )
+            }
             Box(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         val p = settings.value
-                        translationX = -p * travel
-                        // Rechte Kante des Inhalts oben und unten abgerundet, mit Schatten aufs Menü.
-                        shape = RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp)
-                        clip = p > 0f
-                        shadowElevation = 24.dp.toPx() * p
+                        val m = menu.value
+                        translationX = -p * travel + m * screenWidth.toPx() * 0.82f
+                        // Rand des Inhalts abgerundet, mit Schatten aufs Menü.
+                        shape = if (m > 0f) MenuShape else SettingsShape
+                        clip = p > 0f || m > 0f
+                        shadowElevation = 24.dp.toPx() * maxOf(p, m)
                     },
             ) {
                 Box(
@@ -376,7 +417,10 @@ fun OrganiAppRoot() {
                             }
 
                             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                                if (consumed.y != 0f) gesture[2] = 1f
+                                if (consumed.y != 0f) {
+                                    gesture[2] = 1f
+                                    headerScroll = (headerScroll - consumed.y).coerceAtLeast(0f)
+                                }
                                 if (showBar && !composerOpen && !searchActive && source == NestedScrollSource.UserInput && available.y > 0f &&
                                     gesture[2] == 0f &&
                                     (raw > 0f || (mostlyVertical() && consumed.y == 0f && gesture[1] > pullDeadZone)) &&
@@ -435,6 +479,7 @@ fun OrganiAppRoot() {
                             enterTransition = { slideInVertically(tween(280)) { -it } },
                             popExitTransition = { slideOutVertically(tween(240)) { -it } },
                         ) { NotificationsScreen() }
+                        composable<ContactsRoute> { ContactsScreen() }
                         composable<CatalogRoute> { CatalogScreen() }
                         composable<NoteDetailRoute> { NoteDetailScreen(it.toRoute<NoteDetailRoute>().id) }
                     }
@@ -443,12 +488,40 @@ fun OrganiAppRoot() {
 
                 // Fester Blur-Bereich hinter Status- und Navigationsleiste, ohne Verlauf.
                 SystemBarBlur(WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), contentHaze, Modifier.align(Alignment.TopCenter))
-                SystemBarBlur(navInset, contentHaze, Modifier.align(Alignment.BottomCenter))
+                SystemBarBlur(navInset + if (newLayout && showBar) 46.dp else 0.dp, contentHaze, Modifier.align(Alignment.BottomCenter), if (newLayout && showBar) 0.9f else 0.55f)
 
                 // Edge-Picker: Navigation am rechten Rand, liegt im Inhalt und rutscht mit ihm weg.
                 // Immer sichtbar, auf allen Reiterseiten. Das Fenster passt sich der Tastatur an (adjustResize),
                 // der Picker wandert mit dem Dock nach oben.
-                if (showBar) {
+                if (showBar && newLayout) {
+                    val collapsed by remember { derivedStateOf { headerScroll > 120f } }
+                    androidx.compose.runtime.LaunchedEffect(tabIndex) { headerScroll = 0f }
+                    NewHeaderBar(
+                        title = if (tabIndex in NavTabs.indices) NavTabs[tabIndex].title else "",
+                        collapsed = collapsed,
+                        profileImage = shell.profileImage,
+                        profileName = shell.profileName,
+                        onMenu = openMenu,
+                        onProfile = openSettingsPanel,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                    // Vom linken Rand nach rechts wischen öffnet das Menü.
+                    if (menu.value == 0f && !composerOpen && !searchActive) {
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterStart)
+                                // Android lässt höchstens 200 dp Höhe vom System-Zurück-Wisch ausnehmen.
+                                .height(200.dp)
+                                .width(28.dp)
+                                .systemGestureExclusion()
+                                .pointerInput(Unit) {
+                                    var total = 0f
+                                    detectHorizontalDragGestures(onDragStart = { total = 0f }, onDragEnd = { if (total > 40.dp.toPx()) openMenu() }) { _, dx -> total += dx }
+                                },
+                        )
+                    }
+                }
+                if (showBar && !newLayout) {
                     EdgePicker(
                         // Alle Reiter, der aktive steht in der Mitte.
                         items = Tabs,
@@ -488,9 +561,23 @@ fun OrganiAppRoot() {
                     )
                 }
 
+                val navRowLift by androidx.compose.animation.core.animateDpAsState(if (newLayout && !composerOpen) 44.dp else 0.dp, tween(220), label = "navRowLift")
+                if (showBar && newLayout) {
+                    // Weicher Unterbau, darauf die Icon-Leiste; weicht dem aufgeklappten Composer.
+                    val rowAlpha by androidx.compose.animation.core.animateFloatAsState(if (composerOpen) 0f else 1f, tween(160), label = "navRowAlpha")
+                    if (rowAlpha > 0f) {
+                        NavIconRow(
+                            tabIndex = tabIndex,
+                            onSelect = { actions.openTab(it) },
+                            onReselect = { actions.openTab(tabIndex) },
+                            onSearch = openSearch,
+                            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 2.dp).graphicsLayer { alpha = rowAlpha },
+                        )
+                    }
+                }
                 AnimatedVisibility(
                     showBar,
-                    Modifier.align(Alignment.BottomCenter),
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = navRowLift),
                     enter = slideInVertically(tween(240)) { it } + fadeIn(tween(160)),
                     exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(120)),
                 ) {
@@ -554,6 +641,26 @@ fun OrganiAppRoot() {
                             }
                         },
                     ) { Text(data.visuals.message, style = OrganiTheme.type.body) }
+                }
+                if (menu.value > 0f) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = menu.value * 0.45f }
+                            .background(Color.Black),
+                    )
+                    val menuTravel = with(LocalDensity.current) { screenWidth.toPx() * 0.82f }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .draggable(
+                                rememberDraggableState { dx -> scope.launch { menu.snapTo((menu.value + dx / menuTravel).coerceIn(0f, 1f)) } },
+                                Orientation.Horizontal,
+                                onDragStopped = { v -> if (menu.value < 0.7f || v < -1200f) closeMenu() else openMenu() },
+                            )
+                            .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClickLabel = "Menü schließen", onClick = closeMenu)
+                            .semantics { contentDescription = "Menü schließen" },
+                    )
                 }
                 // Offenes Menü: Inhalt nicht bedienbar; Antippen schließt, Ziehen nach rechts auch.
                 if (settings.value > 0f || settings.isRunning) {
@@ -630,7 +737,7 @@ private fun SearchOverlay(
 
 /** Unscharfes, getöntes Band hinter einer Systemleiste: feste Kante, kein Verlauf. */
 @Composable
-private fun SystemBarBlur(height: Dp, haze: HazeState, modifier: Modifier = Modifier) {
+private fun SystemBarBlur(height: Dp, haze: HazeState, modifier: Modifier = Modifier, tint: Float = 0.55f) {
     if (height <= 0.dp) return
     val bg = OrganiTheme.colors.bg
     val style = remember {
@@ -644,11 +751,13 @@ private fun SystemBarBlur(height: Dp, haze: HazeState, modifier: Modifier = Modi
             .fillMaxWidth()
             .height(height)
             .hazeBlur(HazeInput.Sources(haze), style)
-            .background(bg.copy(alpha = 0.55f)),
+            .background(bg.copy(alpha = tint)),
     )
 }
 
 private val SettingsPeek = 64.dp
+private val MenuShape = RoundedCornerShape(36.dp)
+private val SettingsShape = RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp)
 
 /**
  * Menü (Profil + Einstellungen) liegt hinter dem Inhalt. Sichtbar ist es rechts von [SettingsPeek],
